@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>
+  Workflow System</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #eef2f7;
+  padding: 20px;
+}
+.page {
+  display: none;
+  background: #fff;
+  padding: 20px;
+  max-width: 700px;
+  margin: auto;
+  border-radius: 6px;
+}
+input, button {
+  padding: 8px;
+  margin: 6px 0;
+}
+button {
+  background: #2563eb;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+th, td {
+  border: 1px solid #ddd;
+  padding: 6px;
+  text-align: center;
+}
+th {
+  background: #2563eb;
+  color: white;
+}
+.link {
+  color: #2563eb;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<!-- REGISTER -->
+<div id="registerPage" class="page">
+  <h2>Register</h2>
+  <input id="r_name" placeholder="Full Name">
+  <input id="r_email" placeholder="Email">
+  <input id="r_password" type="password" placeholder="Password">
+  <input id="r_join" type="date">
+  <button onclick="register()">Register</button>
+  <div class="link" onclick="showLogin()">Login</div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginPage" class="page">
+  <h2>Login</h2>
+  <input id="l_email" placeholder="Email">
+  <input id="l_password" type="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <div class="link" onclick="showRegister()">Register</div>
+</div>
+
+<!-- EMPLOYEE DASHBOARD -->
+<div id="employeePage" class="page">
+  <h2>Employee Dashboard</h2>
+  <p><b>Name:</b> <span id="e_name"></span></p>
+  <p><b>Email:</b> <span id="e_email"></span></p>
+  <p><b>Experience:</b> <span id="e_exp"></span> years</p>
+  <p><b>Total Tasks:</b> <span id="e_total"></span></p>
+  <p><b>Completed:</b> <span id="e_completed"></span></p>
+  <p><b>Progressing:</b> <span id="e_progress"></span></p>
+
+  <h3>Add Task</h3>
+  <input id="t_title" placeholder="Task title">
+  <input id="t_start" type="date">
+  <button onclick="addTask()">Add Task</button>
+
+  <h3>Tasks</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Status</th>
+        <th>Days Taken</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="taskTable"></tbody>
+  </table>
+
+  <button onclick="logout()">Logout</button>
+</div>
+
+<!-- ADMIN DASHBOARD -->
+<div id="adminPage" class="page">
+  <h2>Admin Dashboard</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Experience</th>
+        <th>Total Tasks</th>
+        <th>Completed</th>
+        <th>Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="adminTable"></tbody>
+  </table>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<script>
+let currentEmployee = null;
+
+function hideAll() {
+  document.querySelectorAll(".page").forEach(p => p.style.display = "none");
+}
+function showLogin() { hideAll(); loginPage.style.display = "block"; }
+function showRegister() { hideAll(); registerPage.style.display = "block"; }
+showLogin();
+
+/* REGISTER */
+function register() {
+  let employees = JSON.parse(localStorage.getItem("employees")) || [];
+
+  if (employees.some(e => e.email === r_email.value)) {
+    alert("Email already exists");
+    return;
+  }
+
+  employees.push({
+    name: r_name.value,
+    email: r_email.value,
+    password: r_password.value,
+    joiningDate: r_join.value,
+    status: "active",
+    tasks: []
+  });
+
+  localStorage.setItem("employees", JSON.stringify(employees));
+  alert("Registered");
+  showLogin();
+}
+
+/* LOGIN */
+function login() {
+  if (l_email.value === "jegatha@gmail.com" && l_password.value === "jegatha") {
+    showAdmin();
+    return;
+  }
+
+  let employees = JSON.parse(localStorage.getItem("employees")) || [];
+  let emp = employees.find(e =>
+    e.email === l_email.value && e.password === l_password.value
+  );
+
+  if (!emp || emp.status === "terminated") {
+    alert("Access denied");
+    return;
+  }
+
+  currentEmployee = emp;
+  showEmployee();
+}
+
+/* EMPLOYEE DASHBOARD */
+function showEmployee() {
+  hideAll();
+  employeePage.style.display = "block";
+
+  const exp =
+    new Date().getFullYear() - new Date(currentEmployee.joiningDate).getFullYear();
+
+  const completed = currentEmployee.tasks.filter(t => t.status === "completed").length;
+  const total = currentEmployee.tasks.length;
+
+  e_name.textContent = currentEmployee.name;
+  e_email.textContent = currentEmployee.email;
+  e_exp.textContent = exp;
+  e_total.textContent = total;
+  e_completed.textContent = completed;
+  e_progress.textContent = total - completed;
+
+  renderTasks();
+}
+
+function renderTasks() {
+  taskTable.innerHTML = "";
+
+  currentEmployee.tasks.forEach((t, i) => {
+    let days = "-";
+    if (t.status === "completed") {
+      days = Math.ceil(
+        (new Date(t.completedDate) - new Date(t.startDate)) / (1000 * 60 * 60 * 24)
+      );
+    }
+
+    taskTable.innerHTML += `
+      <tr>
+        <td>${t.title}</td>
+        <td>${t.status}</td>
+        <td>${days}</td>
+        <td>
+          ${t.status === "progress"
+            ? `<button onclick="completeTask(${i})">Complete</button>`
+            : ""}
+        </td>
+      </tr>`;
+  });
+}
+
+function addTask() {
+  currentEmployee.tasks.push({
+    title: t_title.value,
+    startDate: t_start.value,
+    completedDate: null,
+    status: "progress"
+  });
+  saveEmployee();
+  showEmployee();
+}
+
+function completeTask(i) {
+  currentEmployee.tasks[i].status = "completed";
+  currentEmployee.tasks[i].completedDate = new Date().toISOString().split("T")[0];
+  saveEmployee();
+  showEmployee();
+}
+
+function saveEmployee() {
+  let employees = JSON.parse(localStorage.getItem("employees"));
+  let index = employees.findIndex(e => e.email === currentEmployee.email);
+  employees[index] = currentEmployee;
+  localStorage.setItem("employees", JSON.stringify(employees));
+}
+
+/* ADMIN DASHBOARD */
+function showAdmin() {
+  hideAll();
+  adminPage.style.display = "block";
+  renderAdmin();
+}
+
+function renderAdmin() {
+  let employees = JSON.parse(localStorage.getItem("employees")) || [];
+  adminTable.innerHTML = "";
+
+  employees.forEach((e, i) => {
+    const exp =
+      new Date().getFullYear() - new Date(e.joiningDate).getFullYear();
+    const completed = e.tasks.filter(t => t.status === "completed").length;
+
+    adminTable.innerHTML += `
+      <tr>
+        <td>${i + 1}</td>
+        <td>${e.name}</td>
+        <td>${e.email}</td>
+        <td>${exp}</td>
+        <td>${e.tasks.length}</td>
+        <td>${completed}</td>
+        <td>${e.status}</td>
+        <td>
+          ${e.status === "active"
+            ? `<button onclick="terminate(${i})">Terminate</button>`
+            : "—"}
+        </td>
+      </tr>`;
+  });
+}
+
+function terminate(i) {
+  let employees = JSON.parse(localStorage.getItem("employees"));
+  employees[i].status = "terminated";
+  localStorage.setItem("employees", JSON.stringify(employees));
+  renderAdmin();
+}
+
+function logout() {
+  currentEmployee = null;
+  showLogin();
+}
+</script>
+
+</body>
+</html>
